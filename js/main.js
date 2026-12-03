@@ -7,6 +7,8 @@ import { renderReports } from "./ui-reports.js";
 import { resolveAll, upgradeProject, checkProjectFile } from "./project.js";
 import { download } from "./reports.js";
 import { View3D } from "./view3d.js";
+import { renderDrawings } from "./ui-drawings.js";
+import { renderLibraryEditor } from "./ui-libedit.js";
 
 const $ = (id) => document.getElementById(id);
 $("version").textContent = `v${APP_VERSION}`;
@@ -62,6 +64,8 @@ function renderAll(fromUser = true) {
   renderProject($("project-view"), state, renderAll);
   renderLayout($("layout-view"), state, renderAll);
   renderReports($("outputs-view"), state);
+  renderDrawings($("drawings-view"), state, renderAll);
+  renderLibraryEditor($("libedit-view"), state, renderAll);
   const n = state.issueCounts;
   counts.textContent = n ? `${n.error} errors · ${n.warning} warnings · ${n.note} notes · ${n.accepted} accepted` : "";
   counts.className = n ? (n.error ? "bad" : n.warning ? "warn" : "ok") : "";
@@ -77,7 +81,8 @@ function autosave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try {
-      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ libraryText: state.libraryText, libraryName: state.libraryName, project: state.project, dirty: state.dirty, at: new Date().toISOString() }));
+      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ libraryText: state.libraryText, libraryName: state.libraryName, libraryDirty: !!state.libraryDirty, project: state.project, dirty: state.dirty, at: new Date().toISOString() }));
+      try { localStorage.setItem(AUTOSAVE_KEY + ".template", JSON.stringify({ text: state.templateText, name: state.templateName, logo: state.logo })); } catch { /* template too big for storage: reload it each session */ }
       $("autosave").textContent = `Autosaved ${new Date().toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit" })}${state.dirty ? " · not saved to a file" : ""}`;
     } catch (e) {
       $("autosave").textContent = `Autosave failed: ${e.message}`;
@@ -103,7 +108,7 @@ function loadLibrary(text, fileName, quiet = false) {
   }
   const result = validateLibrary(lib);
   state.library = result.ok ? lib : null;
-  if (result.ok) { state.libraryText = text; state.libraryName = fileName.replace(/ \(restored\)$/, ""); }
+  if (result.ok) { state.libraryText = text; state.libraryName = fileName.replace(/ \(restored\)$/, ""); if (!quiet) state.libraryDirty = false; }
   renderLibrary($("library-view"), lib, result, fileName);
   det.open = !result.ok;
   det.querySelector("summary").textContent = result.ok
@@ -159,7 +164,9 @@ $("open-project").addEventListener("change", async (e) => {
 // ---- Start: restore the autosave
 try {
   const saved = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) ?? "null");
-  if (saved?.libraryText) loadLibrary(saved.libraryText, `${saved.libraryName} (restored)`, true);
+  const tpl = JSON.parse(localStorage.getItem(AUTOSAVE_KEY + ".template") ?? "null");
+  if (tpl?.text) { state.templateText = tpl.text; state.templateName = `${tpl.name} (restored)`; state.logo = tpl.logo ?? null; }
+  if (saved?.libraryText) { loadLibrary(saved.libraryText, `${saved.libraryName} (restored)`, true); state.libraryDirty = !!saved.libraryDirty; }
   if (saved?.project) {
     state.project = upgradeProject(saved.project);
     if (state.library) resolveAll(state.project, state.library);
@@ -170,4 +177,9 @@ try {
 } catch (e) {
   console.error(e);
   renderAll(false);
+}
+
+// ---- Offline start (service worker)
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("./sw.js").catch((e) => console.warn("Offline start not available:", e.message));
 }

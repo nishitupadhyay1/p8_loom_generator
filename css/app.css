@@ -85,3 +85,5 @@ button.on { background: #d6e4f7; border-color: #9bb8e0; font-weight: 600; }
 .pickinfo { white-space: pre-line; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; margin-top: 0.4rem; min-height: 3em; }
 .route { margin-top: 0.75rem; }
 input.badin { border-color: var(--bad); background: #fdecea; }
+.bar nav a { padding: 0.2rem 0.6rem; border: 1px solid #b8c7da; border-radius: 4px; background: #eef3fa; }
+.bar nav a:hover { background: #dbe6f5; }

@@ -29,7 +29,8 @@ function endCells(prj, lib, ref) {
   if (!r.terminal) return [ref?.raw?.unit ?? "", ref?.raw?.terminal ?? ""];
   const unit = `${ref.tag}${r.connector.id !== "-" ? " " + r.connector.id : ""}`;
   const t = r.terminal;
-  return [unit, t.name && t.name !== t.id ? `${t.id} ${t.name}` : t.id];
+  // Terminal as Rev C writes it: id plus name where the marking label carries the name (e.g. "2 +V"), else the id alone ("1" on a busbar).
+  return [unit, t.name && t.name !== t.id && t.mark !== t.id ? `${t.id} ${t.name}` : t.id];
 }
 
 export function scheduleRows(prj, lib, packId) {

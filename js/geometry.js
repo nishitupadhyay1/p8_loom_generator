@@ -262,7 +262,9 @@ export function anchorIds(prj, w) {
 export function lengthUsed(prj, lib, w) {
   if (w.measured && isNum(w.measured.length)) return { length: w.measured.length, source: w.measured.source || "measured" };
   const r = routeWire(prj, lib, w);
-  if (r.ok) return { length: Math.round(r.length), source: r.approx ? "estimate (approx.)" : "estimate" };
-  if (w.measured?.source) return { length: null, source: w.measured.source };
+  // An estimate whose bends do not fit (BEND / STRAIGHT problems) is not a length anyone should cut to.
+  if (r.ok && !r.problems.length && r.length > 0) return { length: Math.round(r.length), source: r.approx ? "estimate (approx.)" : "estimate" };
+  if (w.measured?.source) return { length: null, source: w.measured.source }; // e.g. EL: to be measured
+  if (r.ok) return { length: null, source: "estimate not valid – see issues" };
   return { length: null, source: "" };
 }

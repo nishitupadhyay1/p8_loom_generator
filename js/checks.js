@@ -2,7 +2,38 @@
 // Bend radius and the 35 mm termination straight need geometry and come in step 7.
 import { resolveRef, generatedMarking, packOfNumber } from "./project.js";
 import { voltageClassOf } from "./library.js";
-import { routeWire } from "./geometry.js";
+import { routeWire, boxCorners, placementPlaced, hingeAngle, anchorIds, plateById } from "./geometry.js";
+
+// ---- Duct fill: wires routed through each duct (anchor line) against its cross-section.
+export function ductFill(prj, lib) {
+  const out = [];
+  for (const a of prj.anchors ?? []) {
+    if (a.type !== "line") continue;
+    const wires = prj.wires.filter((w) => anchorIds(prj, w).includes(a.id));
+    const ods = wires.map((w) => lib.wireTypes.find((t) => t.id === w.type)?.od);
+    const known = ods.every((d) => typeof d === "number" && d > 0);
+    const area = typeof a.width === "number" && typeof a.height === "number" ? a.width * a.height : null;
+    const used = known ? ods.reduce((s, d) => s + Math.PI * d * d / 4, 0) : null;
+    out.push({ id: a.id, wires: wires.map((w) => w.id), area, used, fill: area && used !== null ? (used / area) * 100 : null,
+      reason: !area ? "duct width and height not entered" : !known ? "overall diameter of a wire type not confirmed" : "" });
+  }
+  return out;
+}
+
+// Segment p-q against an axis-aligned box (slab test), box shrunk by 0.5 mm so touching faces do not count.
+function segHitsBox(p, q, lo, hi) {
+  let t0 = 0, t1 = 1;
+  for (const ax of ["x", "y", "z"]) {
+    const d = q[ax] - p[ax], a = lo[ax] + 0.5, b = hi[ax] - 0.5;
+    if (a > b) return false;
+    if (Math.abs(d) < 1e-9) { if (p[ax] < a || p[ax] > b) return false; continue; }
+    let u = (a - p[ax]) / d, v = (b - p[ax]) / d;
+    if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u); t1 = Math.min(t1, v);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
 
 export const LEVELS = ["error", "warning", "note"];
 
@@ -112,6 +143,35 @@ export function runChecks(prj, lib) {
       add("warning", "MARKING", w.id, `${w.id}: typed marking "${w.markingOverride}" differs from generated "${gen}"`, { wire: w.id });
   }
 
+  // Clashes: a route through a component envelope other than its own two end components
+  const ang = hingeAngle(prj);
+  const boxes = prj.placements.filter((p) => placementPlaced(p) && plateById(prj, p.plate)).map((p) => {
+    const { corners, env } = boxCorners(prj, lib, p, ang);
+    const lo = { x: Math.min(...corners.map((c) => c.x)), y: Math.min(...corners.map((c) => c.y)), z: Math.min(...corners.map((c) => c.z)) };
+    const hi = { x: Math.max(...corners.map((c) => c.x)), y: Math.max(...corners.map((c) => c.y)), z: Math.max(...corners.map((c) => c.z)) };
+    return { tag: p.tag, lo, hi, approx: env.approx };
+  });
+  for (const w of prj.wires) {
+    const route = routeWire(prj, lib, w);
+    if (!route.ok) continue;
+    for (const b of boxes) {
+      if (b.tag === w.from?.tag || b.tag === w.to?.tag) continue;
+      const pts = route.points;
+      if (pts.some((q, i) => i < pts.length - 1 && segHitsBox(q.p, pts[i + 1].p, b.lo, b.hi))) {
+        const approx = route.approx || b.approx;
+        add(approx ? "note" : "error", "CLASH", `${w.id}:${b.tag}`, `${w.id}: route passes through the ${b.tag} envelope${approx ? " (approximate geometry)" : ""} – add or move an anchor`, { wire: w.id });
+      }
+    }
+  }
+  // Duct fill
+  for (const d of ductFill(prj, lib)) {
+    if (!d.wires.length) continue;
+    if (d.fill === null) { add("note", "DUCT-FILL", d.id, `Duct ${d.id}: fill not checked – ${d.reason} (${d.wires.length} wires)`); continue; }
+    const max = lib.rules.ductFillMax;
+    if (typeof max === "number" && d.fill > max) add("error", "DUCT-FILL", d.id, `Duct ${d.id}: ${d.fill.toFixed(0)} % full (${d.wires.length} wires), above the ${max} % limit`);
+    else add("note", "DUCT-FILL", d.id, `Duct ${d.id}: ${d.fill.toFixed(0)} % full (${d.wires.length} wires)${typeof max === "number" ? ` – limit ${max} %` : " – no limit set in the library"}`);
+  }
+
   for (const [id, n] of ids) if (n > 1) add("error", "DUPLICATE", id, `${id}: wire number used ${n} times`, { wire: id });
 
   // Duplicate connections (same pair of terminals twice)
@@ -197,7 +257,7 @@ export function runChecks(prj, lib) {
 
   // Most serious first: accepted last, then level, then the check (size-rule last: one per wire, easy to bulk-fix).
   const order = { error: 0, warning: 1, note: 2 };
-  const codeOrder = ["END", "BEND", "STRAIGHT", "BEND-RULE", "DUPLICATE", "SAME-END", "CAPACITY", "TWIN-SIZE", "TWIN", "CHAIN-SIZE", "RULE6-TWIN", "RESERVED", "RULE6",
+  const codeOrder = ["END", "CLASH", "DUCT-FILL", "BEND", "STRAIGHT", "BEND-RULE", "DUPLICATE", "SAME-END", "CAPACITY", "TWIN-SIZE", "TWIN", "CHAIN-SIZE", "RULE6-TWIN", "RESERVED", "RULE6",
     "VOLTAGE", "ACCEPTS", "RANGE", "PACK", "TYPE", "COLOUR", "MISSING", "MARKING", "DUP-LINK", "STOCK", "SIZE-RULE"];
   const ci = (c) => { const i = codeOrder.indexOf(c); return i < 0 ? 99 : i; };
   issues.sort((a, b) => (!!a.accepted - !!b.accepted) || order[a.level] - order[b.level] || ci(a.code) - ci(b.code)

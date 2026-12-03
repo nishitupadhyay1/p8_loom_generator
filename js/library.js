@@ -216,7 +216,10 @@ export function validateLibrary(lib) {
         for (const key of ["pos", "exit"]) {
           const v = t[key];
           if (v === null || v === undefined) { unc(T, key, t); continue; }
-          if (!["x", "y", "z"].every((a) => isNum(v[a]))) err(`${T}.${key}`, "needs numeric x, y and z (mm)");
+          if (!["x", "y", "z"].every((a) => isNum(v[a]))) {
+            if (["x", "y", "z"].every((a) => v[a] === null || v[a] === undefined || isNum(v[a]))) { unc(T, key, t); continue; } // partly entered
+            err(`${T}.${key}`, "needs numeric x, y and z (mm)");
+          }
           if (key === "exit" && ["x", "y", "z"].every((a) => isNum(v[a])) && v.x === 0 && v.y === 0 && v.z === 0) err(`${T}.exit`, "exit direction cannot be zero");
           if (t.unconfirmed?.includes(key)) unc(T, key, t);
         }

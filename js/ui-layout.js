@@ -3,6 +3,7 @@ import { h, table } from "./dom.js";
 import { importLayoutCsv, layoutToCsv, layoutTemplate } from "./layout.js";
 import { download } from "./reports.js";
 import { placementPlaced } from "./geometry.js";
+import { ductFill } from "./checks.js";
 
 const numIn = (val, set, size = 6) => h("input", { type: "text", size, value: val ?? "", onchange: (e) => {
   const s = e.target.value.trim();
@@ -66,9 +67,10 @@ export function renderLayout(container, state, changed) {
       placementPlaced(pl) ? h("span", { class: "ok" }, "yes") : h("span", { class: "muted" }, "no")])));
 
   // Anchors
+  const fills = new Map(ductFill(prj, lib).map((d) => [d.id, d]));
   add(h("h3", {}, "Anchors (cable ties, slotted duct, exit points)"),
     h("p", { class: "muted" }, "Tie = anchor point. Duct = anchor line from X, Y, Z to X2, Y2, Z2 (wires enter and leave at the nearest slot). Exit = where the loom leaves the enclosure; an off-plate end then needs an external length on the wire."),
-    table(["Id", "Type", "Plate", "X", "Y", "Z", "X2", "Y2", "Z2", "Width", "Height", "Slot pitch", "Name", ""], prj.anchors.map((a, i) => [
+    table(["Id", "Type", "Plate", "X", "Y", "Z", "X2", "Y2", "Z2", "Width", "Height", "Slot pitch", "Name", "Duct fill", ""], prj.anchors.map((a, i) => [
       txtIn(a.id, (v) => { a.id = v; changed(); }, 5),
       sel([["point", "tie"], ["line", "duct"], ["exit", "exit"]], a.type, (v) => { a.type = v; changed(); }),
       sel(plates, a.plate, (v) => { a.plate = v; changed(); }, "–"),
@@ -78,6 +80,7 @@ export function renderLayout(container, state, changed) {
           numIn(a.width, (v) => { a.width = v; changed(); }, 4), numIn(a.height, (v) => { a.height = v; changed(); }, 4), numIn(a.slotPitch, (v) => { a.slotPitch = v; changed(); }, 4)]
         : ["", "", "", "", "", ""]),
       txtIn(a.name, (v) => { a.name = v; changed(); }, 14),
+      (() => { const f = fills.get(a.id); if (!f) return ""; if (f.fill === null) return h("span", { class: "muted small" }, `${f.wires.length} wires – ${f.reason}`); return `${f.fill.toFixed(0)} % (${f.wires.length} wires)`; })(),
       h("button", { type: "button", onclick: () => { prj.anchors.splice(i, 1); changed(); } }, "Remove")])),
     h("div", { class: "actions" }, ["point", "line", "exit"].map((t) => h("button", { type: "button", onclick: () => {
       const pre = { point: "T", line: "D", exit: "X" }[t];
