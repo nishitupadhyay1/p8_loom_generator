@@ -2,7 +2,7 @@
 import { h, table } from "./dom.js";
 import { importLayoutCsv, layoutToCsv, layoutTemplate } from "./layout.js";
 import { download } from "./reports.js";
-import { placementPlaced } from "./geometry.js";
+import { placementPlaced, splitAnchors } from "./geometry.js";
 import { ductFill } from "./checks.js";
 
 const numIn = (val, set, size = 6) => h("input", { type: "text", size, value: val ?? "", onchange: (e) => {
@@ -92,6 +92,6 @@ export function renderLayout(container, state, changed) {
   add(h("h3", {}, "Default anchor sequence per pack"),
     h("p", { class: "muted" }, "Used by wires whose own anchor list is blank. Ids in order, separated by commas, e.g. T1, D1, X1."),
     table(["Pack", "Default anchors"], prj.packs.map((p) => [p.id, txtIn((p.defaultAnchors ?? []).join(", "), (v) => {
-      p.defaultAnchors = v.split(",").map((s) => s.trim()).filter(Boolean); changed();
+      p.defaultAnchors = splitAnchors(v); changed();
     }, 40)])));
 }

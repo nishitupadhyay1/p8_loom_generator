@@ -150,8 +150,8 @@ export function routeWire(prj, lib, w, mode) {
   for (const e of ends) if (e.missing) return { ok: false, reason: `${e.name} end: ${e.missing}` };
 
   const ids = anchorIds(prj, w);
-  const anchors = ids.map((id) => (prj.anchors ?? []).find((a) => a.id === id));
-  const unknown = ids.filter((id, i) => !anchors[i]);
+  const anchors = ids.map((id) => parseWaypoint(id) ?? (prj.anchors ?? []).find((a) => a.id === id));
+  const unknown = ids.filter((id, i) => !anchors[i] || (anchors[i].type === "waypoint" && anchors[i].plate && !plateById(prj, anchors[i].plate)));
   if (unknown.length) return { ok: false, reason: `anchor(s) not found: ${unknown.join(", ")}` };
   if (ends.some((e) => !e.tp) && !anchors.length) return { ok: false, reason: "an off-plate end needs at least one anchor (the exit point)" };
 
@@ -251,6 +251,21 @@ export function routeWire(prj, lib, w, mode) {
     problems,
   };
 }
+
+/**
+ * Free 3D route point written in an anchor sequence as "@X,Y,Z" (fixed side of the hinge)
+ * or "@PLATE:X,Y,Z" (moves with that plate, e.g. "@HP:150,200,180"). Coordinates in mm, hinge closed.
+ */
+export function parseWaypoint(token) {
+  const m = /^@\s*(?:([A-Za-z0-9_+-]+)\s*:)?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(String(token ?? ""));
+  if (!m) return null;
+  return { id: token, type: "waypoint", plate: m[1] ?? null, x: Number(m[2]), y: Number(m[3]), z: Number(m[4]) };
+}
+/** Split an anchor sequence typed as text: "T1, @HP:150,200,180, D1" -> ["T1", "@HP:150,200,180", "D1"]. */
+export function splitAnchors(text) {
+  return [...String(text ?? "").matchAll(/\s*(@[^,]*,[^,]*,[^,]*|[^,]+)/g)].map((m) => m[1].trim().replace(/\s+/g, "")).filter(Boolean);
+}
+export const waypointToken = (p, plate) => `@${plate ? plate + ":" : ""}${[p.x, p.y, p.z].map((v) => Math.round(v * 10) / 10).join(",")}`;
 
 /** Anchor sequence of a wire: its own list, or the pack default when it has none (null). */
 export function anchorIds(prj, w) {

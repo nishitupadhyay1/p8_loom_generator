@@ -2,7 +2,7 @@
 import { h, table } from "./dom.js";
 import * as P from "./project.js";
 import { runChecks, countIssues } from "./checks.js";
-import { routeWire, lengthUsed, anchorIds } from "./geometry.js";
+import { routeWire, lengthUsed, anchorIds, waypointToken, splitAnchors } from "./geometry.js";
 
 const opt = (value, label, selected) => h("option", { value, selected: selected ? true : null }, label ?? value);
 
@@ -273,9 +273,10 @@ function wireEditor(prj, lib, w, state, changed) {
       h("tr", {}, h("th", {}, "Anchors"), h("td", {},
         input(Array.isArray(w.anchors) ? w.anchors.join(", ") : "", (v) => {
           v = v.trim();
-          w.anchors = v === "" ? null : v === "-" ? [] : v.split(",").map((x) => x.trim()).filter(Boolean); changed();
-        }, { size: 40, placeholder: `blank = pack default (${(prj.packs.find((p) => p.id === w.pack)?.defaultAnchors ?? []).join(", ") || "none"}); - = none` }),
-        h("span", { class: "muted" }, ` In use: ${anchorIds(prj, w).join(" → ") || "none (direct)"}`))),
+          w.anchors = v === "" ? null : v === "-" ? [] : splitAnchors(v); changed();
+        }, { size: 50, placeholder: `blank = pack default (${(prj.packs.find((p) => p.id === w.pack)?.defaultAnchors ?? []).join(", ") || "none"}); - = none` }),
+        h("div", { class: "muted small" }, `In use: ${anchorIds(prj, w).join(" → ") || "none (direct)"}. Free route point: @X,Y,Z (fixed side) or @HP:X,Y,Z (moves with plate HP), mm, hinge closed.`),
+        pickButton(state, w, prj, changed))),
       h("tr", {}, h("th", {}, "External length (mm)"), h("td", {},
         "from end ", input(w.extLength?.from ?? "", (v) => { w.extLength = { ...(w.extLength ?? {}), from: v.trim() === "" ? null : Number(v) }; changed(); }, { size: 6 }),
         " to end ", input(w.extLength?.to ?? "", (v) => { w.extLength = { ...(w.extLength ?? {}), to: v.trim() === "" ? null : Number(v) }; changed(); }, { size: 6 }),
@@ -326,4 +327,20 @@ function routeBox(prj, lib, w) {
     r.bends.length ? table(["Bend at point", "Angle (°)", "Radius (mm)", "Type"], r.bends.map((b) => [b.i, (b.th * 180 / Math.PI).toFixed(0), b.r ?? "–", b.flex ? h("span", { class: "warn" }, "flexible (crosses hinge)") : "stationary"])) : null,
     r.problems.length ? h("ul", {}, r.problems.map((p) => h("li", { class: "bad" }, p.msg))) : null,
     h("p", { class: "muted small" }, `Hinge ${prj.hinge?.lengthsAt ?? "closed"} for lengths. Route points: ${r.points.map((q, i) => `${i} ${q.kind}${q.id ? " " + q.id : ""}`).join(" · ")}`));
+}
+
+// Insert the last point picked in the 3D view as a free route point at the end of the wire's sequence.
+function pickButton(state, w, prj, changed) {
+  const p = state.lastPick;
+  if (!p?.point) return h("div", { class: "muted small" }, "Tip: turn on Measure in the 3D view and click a point to insert it here as a route point.");
+  const tok = waypointToken(p.point, p.plate && prj.plates.find((x) => x.id === p.plate)?.moves ? p.plate : null);
+  return h("div", {}, h("button", { type: "button", onclick: () => {
+    if (p.viewAngle) { window.alert("Set the hinge view angle to 0° before picking: route points are stored with the hinge closed."); return; }
+    const off = window.prompt(`Insert ${tok} (${p.kind} ${p.name}) as a route point.\nOptional offset dX,dY,dZ in mm (e.g. 0,0,30 to sit 30 mm off the plate):`, "0,0,0");
+    if (off === null) return;
+    const [dx = 0, dy = 0, dz = 0] = off.split(",").map((v) => Number(v.trim()) || 0);
+    const t = waypointToken({ x: p.point.x + dx, y: p.point.y + dy, z: p.point.z + dz }, tok.includes(":") ? tok.slice(1, tok.indexOf(":")) : null);
+    w.anchors = [...anchorIds(prj, w), t];
+    changed();
+  } }, `Add picked point ${tok} to the route`));
 }

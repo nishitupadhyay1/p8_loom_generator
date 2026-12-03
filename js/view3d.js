@@ -108,7 +108,7 @@ export class View3D {
       const edge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corners.map((p) => new THREE.Vector3(p.x, p.y, p.z))), new THREE.LineBasicMaterial({ color: 0x546e7a }));
       this.group.add(edge);
       const lb = label(`${pl.id}${pl.moves ? " (moves)" : ""}`, 12); lb.position.set(corners[3].x, corners[3].y + 15, corners[3].z); this.group.add(lb);
-      corners.forEach((c, i) => { grow(c); if (showCorners) this.sphere(c, 3, COLOURS.pick, { kind: "plate corner", name: `${pl.id} corner ${i + 1}` }); });
+      corners.forEach((c, i) => { grow(c); if (showCorners) this.sphere(c, 3, COLOURS.pick, { kind: "plate corner", name: `${pl.id} corner ${i + 1}`, plate: pl.id }); });
     }
 
     // Hinge axis
@@ -133,14 +133,14 @@ export class View3D {
       const bb = new THREE.Box3().setFromPoints(pts); bb.getCenter(hull.position); bb.getSize(hull.scale);
       this.group.add(hull);
       const lb = label(pl.tag); lb.position.set(hull.position.x, bb.max.y + 12, hull.position.z); this.group.add(lb);
-      corners.forEach((c, i) => { grow(c); if (showCorners) this.sphere(c, 2.5, COLOURS.pick, { kind: "corner", name: `${pl.tag} corner ${i + 1}` }); });
+      corners.forEach((c, i) => { grow(c); if (showCorners) this.sphere(c, 2.5, COLOURS.pick, { kind: "corner", name: `${pl.tag} corner ${i + 1}`, plate: pl.plate }); });
 
       // All terminals of the component, for measuring (shown with the measure tool on)
       if (showCorners) {
         const comp = componentById(lib, pl.component);
         for (const k of comp?.connectors ?? []) for (const t of k.terminals) {
           const tp = terminalPoint(prj, lib, { tag: pl.tag, connector: k.id, terminal: t.id }, a);
-          if (tp) this.sphere(tp.p, 2, tp.approx ? COLOURS.terminalApprox : COLOURS.terminal, { kind: tp.approx ? "terminal (approx.)" : "terminal", name: `${pl.tag} ${k.id === "-" ? "" : k.id + " "}${t.id}` });
+          if (tp) this.sphere(tp.p, 2, tp.approx ? COLOURS.terminalApprox : COLOURS.terminal, { kind: tp.approx ? "terminal (approx.)" : "terminal", name: `${pl.tag} ${k.id === "-" ? "" : k.id + " "}${t.id}`, plate: pl.plate });
         }
       }
     }
@@ -165,10 +165,13 @@ export class View3D {
         const k = `${ref.tag}|${ref.connector}|${ref.terminal}`;
         if (seen.has(k)) continue;
         seen.add(k);
-        this.sphere(q.p, 3.5, route.approx ? COLOURS.terminalApprox : COLOURS.terminal, { kind: "terminal", name: `${ref.tag} ${ref.connector === "-" ? "" : ref.connector + " "}${ref.terminal}` });
+        this.sphere(q.p, 3.5, route.approx ? COLOURS.terminalApprox : COLOURS.terminal, { kind: "terminal", name: `${ref.tag} ${ref.connector === "-" ? "" : ref.connector + " "}${ref.terminal}`, plate: prj.placements.find((x) => x.tag === ref.tag)?.plate ?? null });
         grow(q.p);
       }
       if (sel) for (const q of route.points) grow(q.p);
+      for (const q of route.points) if (q.kind === "waypoint" && (sel || !opts.selectedOnly)) {
+        this.sphere(q.p, sel ? 4 : 2.5, sel ? 0xd32f2f : 0x78909c, { kind: "route point", name: `${w.id} ${q.id}`, plate: null });
+      }
     }
 
     // Anchors
@@ -183,11 +186,11 @@ export class View3D {
         duct.position.set((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, (p1.z + p2.z) / 2);
         duct.lookAt(p2.x, p2.y, p2.z);
         this.group.add(duct);
-        this.sphere(p1, 4, COLOURS.duct, { kind: "duct start", name: `${an.id} start` });
-        this.sphere(p2, 4, COLOURS.duct, { kind: "duct end", name: `${an.id} end` });
+        this.sphere(p1, 4, COLOURS.duct, { kind: "duct start", name: `${an.id} start`, plate: an.plate });
+        this.sphere(p2, 4, COLOURS.duct, { kind: "duct end", name: `${an.id} end`, plate: an.plate });
         grow(p2);
       } else {
-        this.sphere(p1, 5, an.type === "exit" ? COLOURS.exit : COLOURS.tie, { kind: an.type === "exit" ? "exit point" : "cable tie", name: an.id });
+        this.sphere(p1, 5, an.type === "exit" ? COLOURS.exit : COLOURS.tie, { kind: an.type === "exit" ? "exit point" : "cable tie", name: an.id, plate: an.plate });
       }
       const lb = label(an.id, 11); lb.position.set(p1.x, p1.y + 14, p1.z); this.group.add(lb);
       grow(p1);

@@ -27,12 +27,14 @@ function view3d() {
   return view;
 }
 function onPick(d) {
+  state.lastPick = { ...d, viewAngle: Number($("hinge-slider").value) };
   if (measuring) {
     if (marks.length === 2) marks.length = 0;
     marks.push(d);
   }
   showPick(d);
   render3d();
+  renderProject($("project-view"), state, renderAll); // refresh the "insert picked point" button
 }
 function showPick(d) {
   const f = (p) => `X ${p.x.toFixed(1)}, Y ${p.y.toFixed(1)}, Z ${p.z.toFixed(1)}`;
