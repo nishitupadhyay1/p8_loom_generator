@@ -56,7 +56,32 @@
       "envelope": { "l": null, "w": null, "h": null },
       "mounting": "DIN",
       "source": "Invented",
+      "wiring": {
+        "role": "controller",
+        "notes": "Invented channels and limits.",
+        "channels": [
+          { "id": "IN1", "connector": "IO", "terminal": "IN1", "kind": "AI", "signals": ["0-10 V", "4-20 mA", "contact"], "common": { "connector": "IO", "terminal": "GND" }, "pair": "IN2" },
+          { "id": "IN2", "connector": "IO", "terminal": "IN2", "kind": "AI", "signals": ["0-10 V", "4-20 mA", "contact"], "common": { "connector": "IO", "terminal": "GND" }, "pair": "IN1" },
+          { "id": "NO", "connector": "K1", "terminal": "NO", "kind": "DO", "signals": ["relay contact"], "common": { "connector": "K1", "terminal": "C" } }
+        ],
+        "pairGroups": [["0-10 V"], ["4-20 mA"], ["contact"]],
+        "sources": [
+          { "id": "24V", "name": "+24 V out", "plus": { "connector": "IO", "terminal": "24V" }, "zero": { "connector": "IO", "terminal": "GND" }, "voltage": 24, "maxCurrent": 100, "unconfirmed": ["maxCurrent"], "source": "Invented" }
+        ]
+      },
       "connectors": [
+        {
+          "id": "IO", "mark": "IO", "pitch": 3.5,
+          "accepts": { "min": 0.14, "max": 1.5 },
+          "twin": { "allowed": true, "maxEach": 0.5 },
+          "termination": "ferrule", "voltageClass": "ELV", "source": "Invented",
+          "terminals": [
+            { "id": "IN1", "name": "Input 1", "mark": "IN1", "pos": null, "exit": null },
+            { "id": "IN2", "name": "Input 2", "mark": "IN2", "pos": null, "exit": null },
+            { "id": "GND", "name": "Signal ground", "mark": "GND", "pos": null, "exit": null },
+            { "id": "24V", "name": "+24 V out", "mark": "24V", "pos": null, "exit": null }
+          ]
+        },
         {
           "id": "CN1", "mark": "CN1", "pitch": 3.5,
           "accepts": { "min": 0.14, "max": 1.5 },

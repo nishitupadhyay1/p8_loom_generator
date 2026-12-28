@@ -2,6 +2,7 @@ import { APP_VERSION, APP_STEP } from "./version.js";
 import { validateLibrary } from "./library.js";
 import { renderLibrary } from "./ui-library.js";
 import { renderProject } from "./ui-project.js";
+import { renderWiring } from "./ui-wiring.js";
 import { renderLayout } from "./ui-layout.js";
 import { renderReports } from "./ui-reports.js";
 import { resolveAll, upgradeProject, checkProjectFile } from "./project.js";
@@ -64,6 +65,7 @@ $("clear-marks").addEventListener("click", () => { marks.length = 0; showPick(nu
 const counts = $("issue-counts");
 function renderAll(fromUser = true) {
   renderProject($("project-view"), state, renderAll);
+  renderWiring($("wiring-view"), state, renderAll);
   renderLayout($("layout-view"), state, renderAll);
   renderReports($("outputs-view"), state);
   renderDrawings($("drawings-view"), state, renderAll);

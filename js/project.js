@@ -27,6 +27,7 @@ export function newProject(lib, variant, name = "") {
     plates: [],
     hinge: { x: null, z: null, openAngle: 90, lengthsAt: "closed" },
     placements: [],
+    primaryController: null,
     anchors: [],
     reservations: [],
     wires: [],
@@ -264,6 +265,7 @@ export function upgradeProject(prj) {
   prj.author ??= { name: "", title: "" };
   prj.plates ??= [];
   prj.hinge ??= { x: null, z: null, openAngle: 90, lengthsAt: "closed" };
+  prj.primaryController ??= null;
   prj.anchors ??= [];
   prj.reservations ??= [];
   prj.exceptions ??= [];

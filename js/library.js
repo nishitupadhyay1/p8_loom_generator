@@ -4,6 +4,8 @@
 // A value is "unconfirmed" when it is null, or when its key is listed in the
 // object's `unconfirmed` array (a value was entered but is not yet checked).
 
+import { validateWiring } from "./wiring.js";
+
 export const LIBRARY_SCHEMA = "p8-loom-library";
 export const LIBRARY_SCHEMA_VERSION = 1;
 
@@ -175,6 +177,8 @@ export function validateLibrary(lib) {
       for (const k of ["l", "w", "h"]) optNum(c.envelope, k, `${P}.envelope`, { min: 0, required: true });
       if (c.unconfirmed?.includes("envelope")) unc(P, "envelope", c);
     }
+
+    validateWiring(c, { err, unc });
 
     if (!Array.isArray(c.connectors) || c.connectors.length === 0) { warn(P, "has no connectors"); return; }
     const connIds = new Set();
