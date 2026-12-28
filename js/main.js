@@ -65,6 +65,7 @@ $("clear-marks").addEventListener("click", () => { marks.length = 0; showPick(nu
 const counts = $("issue-counts");
 function renderAll(fromUser = true) {
   renderProject($("project-view"), state, renderAll);
+  state.busPreview = null; // a preview is only valid for the project it was worked out from
   renderWiring($("wiring-view"), state, renderAll);
   renderLayout($("layout-view"), state, renderAll);
   renderReports($("outputs-view"), state);

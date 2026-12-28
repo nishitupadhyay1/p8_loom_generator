@@ -2,6 +2,7 @@
 // Bend radius and the 35 mm termination straight need geometry and come in step 7.
 import { resolveRef, generatedMarking, packOfNumber } from "./project.js";
 import { voltageClassOf } from "./library.js";
+import { supplyIssues } from "./commons.js";
 import { routeWire, boxCorners, placementPlaced, hingeAngle, anchorIds, plateById } from "./geometry.js";
 
 // ---- Duct fill: wires routed through each duct (anchor line) against its cross-section.
@@ -251,13 +252,16 @@ export function runChecks(prj, lib) {
       add("error", "CHAIN-SIZE", chain.map((w) => w.id).join("+"), `Daisy chain ${chain.map((w) => w.id).join(" → ")} mixes ${[...sizes].join(" and ")} mm² – one size throughout (F1)`, { wire: chain[0].id });
   }
 
+  // Different supplies wired together
+  for (const s of supplyIssues(prj, lib)) add("error", s.code, s.target, s.msg);
+
   // Accepted exceptions
   const accepted = new Map((prj.exceptions ?? []).map((e) => [e.id, e]));
   for (const i of issues) if (accepted.has(i.id)) { i.accepted = accepted.get(i.id); }
 
   // Most serious first: accepted last, then level, then the check (size-rule last: one per wire, easy to bulk-fix).
   const order = { error: 0, warning: 1, note: 2 };
-  const codeOrder = ["END", "CLASH", "DUCT-FILL", "BEND", "STRAIGHT", "BEND-RULE", "DUPLICATE", "SAME-END", "CAPACITY", "TWIN-SIZE", "TWIN", "CHAIN-SIZE", "RULE6-TWIN", "RESERVED", "RULE6",
+  const codeOrder = ["SHORT", "ZERO-LINK", "END", "CLASH", "DUCT-FILL", "BEND", "STRAIGHT", "BEND-RULE", "DUPLICATE", "SAME-END", "CAPACITY", "TWIN-SIZE", "TWIN", "CHAIN-SIZE", "RULE6-TWIN", "RESERVED", "RULE6",
     "VOLTAGE", "ACCEPTS", "RANGE", "PACK", "TYPE", "COLOUR", "MISSING", "MARKING", "DUP-LINK", "STOCK", "SIZE-RULE"];
   const ci = (c) => { const i = codeOrder.indexOf(c); return i < 0 ? 99 : i; };
   issues.sort((a, b) => (!!a.accepted - !!b.accepted) || order[a.level] - order[b.level] || ci(a.code) - ci(b.code)

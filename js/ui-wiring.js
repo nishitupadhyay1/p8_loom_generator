@@ -1,7 +1,8 @@
-// Wiring page. Step 1: the primary controller, its channels and its supplies.
+// Wiring page: commons and busbars, then the primary controller with its channels and supplies.
 import { h, table } from "./dom.js";
 import { isUnconfirmed } from "./library.js";
 import { KINDS, isController, controllerTags, primaryController, terminalUse } from "./wiring.js";
+import { analyseCommons, holeCount, landings, pointText, proposeBusbar, acceptBusbar } from "./commons.js";
 
 const KIND_NAMES = { AI: "Analogue inputs", DI: "Digital inputs", AO: "Analogue outputs", DO: "Relay outputs" };
 const badge = () => h("span", { class: "unc", title: "Not confirmed from a source" }, "unconfirmed");
@@ -37,6 +38,8 @@ export function renderWiring(container, state, changed) {
   }
   if (!tags.length) addController(add, prj, available, changed);
   if (!primary) return;
+
+  renderCommons(add, state, changed);
 
   const { tag, component } = primary;
   const w = component.wiring;
@@ -91,4 +94,62 @@ function addController(add, prj, available, changed) {
         prj.primaryController = tag;
         changed();
       } }, "Add controller")));
+}
+
+function barText(bar) {
+  const n = holeCount(bar);
+  return h("div", {}, h("strong", {}, bar.tag), ` – ${n.free} free, ${n.used} used, ${n.reserved} reserved`);
+}
+
+function renderCommons(add, state, changed) {
+  const { library: lib, project: prj } = state;
+  const { commons, bars, unfed } = analyseCommons(prj, lib);
+  add(h("h3", {}, "Commons and busbars"),
+    h("div", { class: "scroll" }, table(["Common", "Supply terminal", "Busbars", "Free holes"], commons.map((c) => [
+      c.name, pointText(c.ref),
+      c.bars.length ? c.bars.map(barText) : "–",
+      c.bars.length ? c.bars.reduce((s, b) => s + holeCount(b).free, 0) : "–"]))),
+    unfed.length ? h("div", { class: "warn" }, "Not connected to a supply: ", unfed.map(barText)) : null,
+    h("p", {}, h("label", {},
+      h("input", { id: "allow-zero-link", type: "checkbox", checked: !!prj.allowZeroLink, onchange: (e) => { prj.allowZeroLink = e.target.checked; changed(); } }),
+      " This project may join the 0 V of separate supplies. Leave off to keep them separate.")));
+
+  const types = lib.components.filter((c) => c.wiring?.role === "busbar");
+  if (!types.length) return;
+  const f = state.busForm ??= { pack: null, from: "", to: "new", tag: "", component: types[0].id };
+  if (!prj.packs.some((p) => p.id === f.pack)) f.pack = prj.packs.find((p) => p.role === "base")?.id ?? "";
+  if (!types.some((c) => c.id === f.component)) f.component = types[0].id;
+  const options = landings(prj, lib, f.pack);
+  if (!options.some((o) => o.id === f.from)) f.from = "";
+  if (f.to !== "new" && !bars.some((b) => b.tag === f.to)) f.to = "new";
+  // Changing any field drops the preview, so what is accepted is always what is shown.
+  const set = (k) => (e) => { f[k] = e.target.value; state.busPreview = null; renderWiringAgain(state, changed); };
+  const choose = (id, k, list) => h("select", { id, onchange: set(k) }, list.map(([v, t]) => h("option", { value: v, selected: v === f[k] }, t)));
+
+  add(h("h4", {}, "Add or link a busbar"),
+    h("div", { class: "actions", style: "flex-wrap: wrap" },
+      h("span", {}, "Pack "), choose("bus-pack", "pack", prj.packs.map((p) => [p.id, p.id])),
+      h("span", {}, "From "), choose("bus-from", "from", [["", "– choose –"], ...options.map((o) => [o.id, o.label])]),
+      h("span", {}, "To "), choose("bus-to", "to", [["new", "New busbar"], ...bars.map((b) => [b.tag, b.tag])]),
+      f.to === "new" ? [h("span", {}, "Tag "), h("input", { id: "bus-tag", type: "text", size: 8, value: f.tag, oninput: (e) => { f.tag = e.target.value; state.busPreview = null; document.getElementById("bus-result")?.remove(); } }),
+        types.length > 1 ? choose("bus-type", "component", types.map((c) => [c.id, `${c.id} – ${c.name ?? ""}`])) : null] : null,
+      h("button", { id: "bus-preview", type: "button", onclick: () => {
+        state.busPreview = proposeBusbar(prj, lib, { from: f.from, pack: f.pack, ...(f.to === "new" ? { newBar: { tag: f.tag, component: f.component } } : { toBar: f.to }) });
+        renderWiringAgain(state, changed);
+      } }, "Preview")));
+
+  const p = state.busPreview;
+  if (!p) return;
+  if (!p.ok) { add(h("p", { id: "bus-result", class: "bad" }, p.error)); return; }
+  add(h("div", { id: "bus-result", class: "editor" },
+    h("div", { class: "scroll" }, table(["Wire", "From", "To", "Function", "Size", "Colour", "Marking"], [[p.wire.id, pointText(p.wire.from), pointText(p.wire.to), p.wire.function,
+      p.wire.type || "not set", p.wire.colour || "not set", h("code", {}, p.marking ?? "–")]])),
+    p.moved ? h("p", { class: "warn" }, `The reservation "${p.moved.reservation.reservedFor}" moves from ${pointText(p.moved.reservation)} to ${pointText(p.moved.to)}. Any add-on schedule that names the old hole must change too.`) : null,
+    h("div", { class: "actions" },
+      h("button", { id: "bus-accept", type: "button", onclick: () => { acceptBusbar(prj, p); state.busPreview = null; state.busForm = { ...f, from: "", to: "new", tag: "" }; changed(); } }, "Accept"),
+      h("button", { type: "button", onclick: () => { state.busPreview = null; renderWiringAgain(state, changed); } }, "Cancel"))));
+}
+
+function renderWiringAgain(state, changed) {
+  renderWiring(document.getElementById("wiring-view"), state, changed);
 }

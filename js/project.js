@@ -28,6 +28,7 @@ export function newProject(lib, variant, name = "") {
     hinge: { x: null, z: null, openAngle: 90, lengthsAt: "closed" },
     placements: [],
     primaryController: null,
+    allowZeroLink: false,
     anchors: [],
     reservations: [],
     wires: [],
@@ -266,6 +267,7 @@ export function upgradeProject(prj) {
   prj.plates ??= [];
   prj.hinge ??= { x: null, z: null, openAngle: 90, lengthsAt: "closed" };
   prj.primaryController ??= null;
+  prj.allowZeroLink ??= false;
   prj.anchors ??= [];
   prj.reservations ??= [];
   prj.exceptions ??= [];

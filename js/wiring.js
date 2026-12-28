@@ -5,7 +5,7 @@
 //   role,                                  one of ROLES
 //   channels: [{ id, connector, terminal, kind, signals[], common: {connector, terminal} | null, pair? }],
 //   pairGroups: [[signal, ...], ...],      signal types that may share a pair of analogue inputs
-//   sources:  [{ id, name, plus: {..}, zero: {..}, voltage (V), maxCurrent (mA), isolatedFrom: [source id] }]
+//   sources:  [{ id, name, zeroName, plus: {..}, zero: {..}, plusColour, zeroColour, voltage (V), maxCurrent (mA), isolatedFrom: [text] }]
 // }
 // Any object may list fields in `unconfirmed`, as elsewhere in the library.
 
